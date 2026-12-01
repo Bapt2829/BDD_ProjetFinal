@@ -13,12 +13,12 @@ API historique : https://archive-api.open-meteo.com/v1/archive
 
 ### Variables retenues
 Nous avons choisi de récupérer les variables météorologiques suivantes :
-Variable             | Description                     | Unité
----------------------+---------------------------------+------
-temperature_2m       | Température de l'air à 2 mètres | °C
-relative_humidity_2m | Humidité relative               | %
-precipitation        | Quantité de précipitations      | mm
-wind_speed_10m       | Vitesse du vent à 10 mètres     | km/h
+| Variable | Description | Unité |
+|---|---|---|
+| temperature_2m | Température de l'air à 2 mètres | °C |
+| relative_humidity_2m | Humidité relative | % |
+| precipitation | Quantité de précipitations | mm |
+| wind_speed_10m | Vitesse du vent à 10 mètres |km/h |
 
 Les données seront collectées pour plusieurs villes françaises, identifiées par leurs coordonnées géographiques.
 
@@ -104,10 +104,10 @@ CREATE TABLE rejets (
 ### Choix des structures Redis
 Redis sert uniquement aux **indicateurs récents** du tableau de bord Streamlit
 
- Structure     | Clé                       | Contenu / utilité
----------------+---------------------------+------------------------------------------------------------------------------------------------------
- Hash          | meteo:latest:<ville_id>   | Dernière mesure du flux pour une ville : horodatage UTC, température, humidité, précipitations, vent.
- Sorted Set    | meteo:ranking:temperature | Classement des villes : membre = `ville_id`, score = dernière température disponible.
+| Structure | Clé | Contenu / utilité |
+|---|---|---|
+| Hash | meteo:latest:<ville_id> | Dernière mesure du flux pour une ville : horodatage UTC, température, humidité, précipitations, vent. |
+| Sorted Set | meteo:ranking:temperature | Classement des villes : membre = `ville_id`, score = dernière température disponible. |
 
 ### Choix de la clé Kafka
 Pour le transport des données météorologiques, nous utiliserons un topic Kafka nommé :
