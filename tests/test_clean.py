@@ -33,6 +33,9 @@ def test_validate_types_values():
     ({**VALID, "precipitation": float("nan")}, "valeur hors bornes : precipitation=nan"),
     ({**VALID, "horodatage": "hier"}, "horodatage manquant ou invalide"),
     ({k: v for k, v in VALID.items() if k != "ville_id"}, "ville_id manquant ou invalide"),
+    ({**VALID, "ville_id": 99999999999}, "ville_id manquant ou invalide"),
+    ({**VALID, "ville_id": float("inf")}, "ville_id manquant ou invalide"),
+    ({**VALID, "horodatage": "9999-12-31T23:59:59-01:00"}, "horodatage manquant ou invalide"),
     ([1, 2], "message qui n'est pas un objet JSON"),
 ])
 def test_validate_rejects_with_reason(record, reason):

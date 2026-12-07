@@ -24,22 +24,20 @@ def connect() -> redis.Redis:
     return redis.Redis(host=env("REDIS_HOST"), decode_responses=True)
 
 
-def update_latest(r: redis.Redis, row: dict, ville_nom: str) -> bool:
-    return bool(
-        r.eval(
-            _UPDATE_LATEST,
-            2,
-            f"meteo:latest:{row['ville_id']}",
-            RANKING_KEY,
-            int(row["horodatage"].timestamp()),
-            row["horodatage"].isoformat(),
-            ville_nom,
-            row["temperature"],
-            row["humidite"],
-            row["precipitation"],
-            row["vitesse_vent"],
-            row["ville_id"],
-        )
+def update_latest(r: redis.Redis, row: dict, ville_nom: str) -> None:
+    r.eval(
+        _UPDATE_LATEST,
+        2,
+        f"meteo:latest:{row['ville_id']}",
+        RANKING_KEY,
+        int(row["horodatage"].timestamp()),
+        row["horodatage"].isoformat(),
+        ville_nom,
+        row["temperature"],
+        row["humidite"],
+        row["precipitation"],
+        row["vitesse_vent"],
+        row["ville_id"],
     )
 
 

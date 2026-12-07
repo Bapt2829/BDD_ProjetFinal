@@ -9,6 +9,7 @@ COLUMNS = {
     "precipitation": ("precipitation", "mm"),
     "wind_speed_10m": ("vitesse_vent", "km/h"),
 }
+INT4_MAX = 2**31 - 1  # ville_id est un INTEGER PostgreSQL
 # Bornes identiques aux contraintes CHECK de sql/init.sql
 BOUNDS = {
     "temperature": (-100, 70),
@@ -51,11 +52,13 @@ def validate(record) -> tuple[dict | None, str | None]:
         return None, "message qui n'est pas un objet JSON"
     try:
         row = {"ville_id": int(record["ville_id"])}
-    except (KeyError, TypeError, ValueError):
+        if not 0 < row["ville_id"] <= INT4_MAX:
+            raise ValueError
+    except (KeyError, TypeError, ValueError, OverflowError):
         return None, "ville_id manquant ou invalide"
     try:
         row["horodatage"] = parse_utc(record["horodatage"])
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         return None, "horodatage manquant ou invalide"
     for column, (low, high) in BOUNDS.items():
         value = record.get(column)

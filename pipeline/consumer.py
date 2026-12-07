@@ -37,7 +37,7 @@ def handle(msg, conn, r, villes: dict, rejects_producer: Producer, rejects_topic
         return reject(conn, rejects_producer, rejects_topic, msg, record if isinstance(record, dict) else {"brut": text}, reason)
     try:
         db.insert_mesures(conn, [row], "flux")
-    except psycopg.IntegrityError as e:  # ex. ville inconnue (clé étrangère)
+    except (psycopg.IntegrityError, psycopg.DataError) as e:  # ex. ville inconnue (clé étrangère)
         return reject(conn, rejects_producer, rejects_topic, msg, record, f"refusé par PostgreSQL : {e.diag.message_primary}")
     redis_store.update_latest(r, row, villes[row["ville_id"]])
 

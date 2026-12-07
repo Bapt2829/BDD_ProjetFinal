@@ -4,7 +4,7 @@ Pipeline météo : historique Open-Meteo chargé par lots, flux quasi temps rée
 
 ## Lancer le projet de zéro
 
-Prérequis : Docker et Docker Compose. Aucune clé d'API.
+Prérequis : Docker et Docker Compose 2.24 ou plus récent. Aucune clé d'API.
 
 ```bash
 git clone https://github.com/Bapt2829/BDD_ProjetFinal.git
@@ -16,7 +16,7 @@ Sans fichier `.env`, les valeurs d'exemple de `.env.example` sont utilisées. Po
 
 Par défaut, `SIMULATION_MODE=true` : tout fonctionne **sans réseau**. Le batch charge l'historique embarqué (`data/fixtures/historique.jsonl`, 31 jours réels pour 5 villes) et le producteur rejoue ces mesures à la suite de l'historique, une heure de données toutes les 2 secondes, en injectant régulièrement des messages invalides.
 
-Avec `SIMULATION_MODE=false`, le batch interroge l'API historique et le producteur interroge l'API en continu toutes les 15 minutes.
+Avec `SIMULATION_MODE=false`, le batch interroge l'API historique et le producteur interroge l'API en continu toutes les 15 minutes. Les mesures simulées étant datées après l'historique embarqué, repartir d'une base vide en changeant de mode : `docker compose down -v`.
 
 Vérifications utiles :
 
@@ -77,7 +77,7 @@ Les données sont collectées pour 5 villes françaises (Lille, Paris, Lyon, Mar
 Open-Meteo fournit des données météorologiques avec une résolution de 15 minutes. La fréquence réelle d'actualisation dépend du modèle météorologique utilisé. Les modèles sont généralement actualisés toutes les quelques heures. Le producteur interroge donc l'API toutes les 15 minutes (`POLL_INTERVAL_SECONDS=900`). L'historique est horaire.
 
 ### Limites de débit
-L'API Open-Meteo est accessible gratuitement pour un usage non commercial, sans clé API. La limite documentée pour l'offre gratuite est de 10 000 appels API par jour (et 5 000 par heure, 600 par minute). Notre usage : 5 appels par cycle de 15 minutes, soit 480 par jour. En cas de réponse 429 ou 5xx, le client réessaie jusqu'à 5 fois avec une attente exponentielle (en respectant `Retry-After`), et chaque requête a un délai maximal de 10 secondes.
+L'API Open-Meteo est accessible gratuitement pour un usage non commercial, sans clé API. La limite documentée pour l'offre gratuite est de 10 000 appels API par jour (et 5 000 par heure, 600 par minute). Notre usage : 5 appels par cycle de 15 minutes, soit 480 par jour. En cas de réponse 429, 500, 502, 503 ou 504, le client réessaie jusqu'à 5 fois avec une attente exponentielle (en respectant `Retry-After`), et chaque requête a un délai maximal de 10 secondes.
 
 ### Clé naturelle d'une mesure
 Une localisation est identifiée par un `ville_id` associé à des coordonnées fixes. Une mesure correspond à une ville à un instant UTC.
@@ -143,9 +143,9 @@ Redis sert uniquement aux **indicateurs récents** du tableau de bord.
 
 | Structure | Clé | Contenu / utilité |
 |---|---|---|
-| Hash | `meteo:latest:<ville_id>` | Dernière mesure du flux pour une ville : nom, horodatage UTC (et `ts` en secondes), température, humidité, précipitations, vent. |
-| Sorted Set | `meteo:ranking:temperature` | Classement des villes : membre = `ville_id`, score = dernière température disponible. |
-| Hash | `meteo:stats` | Compteurs (`nb_villes`, `nb_mesures`, `nb_mesures_flux`, `nb_rejets`) et date de mise à jour. |
+| Hash | `meteo:latest:<ville_id>` | Dernière mesure du flux pour une ville : nom, horodatage UTC (et `ts` en secondes), température, humidité, précipitations, vent. Un Hash regroupe les champs d'une même mesure sous une clé, lus en une commande (`HGETALL`) et mis à jour en place. |
+| Sorted Set | `meteo:ranking:temperature` | Classement des villes : membre = `ville_id`, score = dernière température disponible. Le Sorted Set reste trié à chaque `ZADD` et un membre n'y figure qu'une fois : un doublon remplace le score au lieu de l'ajouter. |
+| Hash | `meteo:stats` | Compteurs (`nb_villes`, `nb_mesures`, `nb_mesures_flux`, `nb_rejets`) et date de mise à jour, réécrits en bloc depuis PostgreSQL. |
 
 ### Choix de la clé Kafka
 Les mesures sont publiées dans le topic `meteo.mesures` (3 partitions) et les messages invalides dans `meteo.rejets`.
