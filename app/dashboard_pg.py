@@ -5,9 +5,6 @@ from psycopg.rows import dict_row
 
 from pipeline.config import env
 
-from app.dashboard_pg import *
-from app.dashboard_redis import *
-
 
 def get_pg_connection():
     return psycopg.connect(
@@ -25,7 +22,7 @@ def fetch_villes() -> list[str]:
         with conn.cursor() as cur:
             cur.execute(query)
             rows = cur.fetchall()
-    return [r["nom"] for r in rows if r.get("nom")]
+    return [r["nom"] for r in rows]
 
 
 def fetch_mesures_historiques(
