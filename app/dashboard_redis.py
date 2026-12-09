@@ -1,7 +1,4 @@
-import redis
-
-from pipeline.config import env
-from pipeline.redis_store import RANKING_KEY, STATS_KEY
+from pipeline import redis_store
 
 STATS_LABELS = {
     "nb_villes": "Villes suivies",
@@ -11,54 +8,32 @@ STATS_LABELS = {
 }
 
 
-def get_redis_client() -> redis.Redis:
-    return redis.Redis(host=env("REDIS_HOST"), decode_responses=True)
-
-
 def fetch_live_snapshot() -> dict:
-    r = get_redis_client()
+    r = redis_store.connect()
 
-    raw_stats = r.hgetall(STATS_KEY) or {}
-    maj = raw_stats.get("maj")
-    metrics = [
-        {"key": k, "label": label, "value": raw_stats.get(k, "0")}
-        for k, label in STATS_LABELS.items()
-    ]
+    raw_stats = r.hgetall(redis_store.STATS_KEY)
+    metrics = [{"label": label, "value": raw_stats.get(k, "—")} for k, label in STATS_LABELS.items()]
 
     latest_rows: list[dict] = []
     id_to_nom: dict[str, str] = {}
-
     for key in sorted(r.scan_iter(match="meteo:latest:*")):
         data = r.hgetall(key)
-        if not data:
-            continue
         ville_id = key.split(":")[-1]
-        ville_nom = data.get("ville") or f"Ville #{ville_id}"
-        id_to_nom[ville_id] = ville_nom
+        id_to_nom[ville_id] = data["ville"]
         latest_rows.append({
-            "ville": ville_nom,
-            "horodatage": data.get("horodatage", ""),
-            "temperature": data.get("temperature", ""),
-            "humidite": data.get("humidite", ""),
-            "precipitation": data.get("precipitation", ""),
-            "vitesse_vent": data.get("vitesse_vent", ""),
+            "ville": data["ville"],
+            "horodatage": data["horodatage"],
+            "temperature": data["temperature"],
+            "humidite": data["humidite"],
+            "precipitation": data["precipitation"],
+            "vitesse_vent": data["vitesse_vent"],
         })
 
-    ranking_rows: list[dict] = []
-    if r.exists(RANKING_KEY):
+    ranking_rows = [
+        {"rang": rang, "ville": id_to_nom.get(member, f"Ville #{member}"), "temperature (°C)": score}
         for rang, (member, score) in enumerate(
-            r.zrevrange(RANKING_KEY, 0, -1, withscores=True), start=1
-        ):
-            member_str = str(member)
-            ranking_rows.append({
-                "rang": rang,
-                "ville": id_to_nom.get(member_str, f"Ville #{member_str}"),
-                "temperature (°C)": score,
-            })
+            r.zrevrange(redis_store.RANKING_KEY, 0, -1, withscores=True), start=1
+        )
+    ]
 
-    return {
-        "metrics": metrics,
-        "maj": maj,
-        "latest": latest_rows,
-        "ranking": ranking_rows,
-    }
+    return {"metrics": metrics, "maj": raw_stats.get("maj"), "latest": latest_rows, "ranking": ranking_rows}
