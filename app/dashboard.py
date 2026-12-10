@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pandas as pd
 import psycopg
+import redis
 import streamlit as st
 
 from app.dashboard_pg import fetch_mesures_historiques, fetch_periode, fetch_villes
@@ -11,7 +12,14 @@ METRIQUES_DISPO = {
     "Température (°C)": "temperature",
     "Humidité (%)": "humidite",
     "Précipitations (mm)": "precipitation",
-    "Vitesse du vent": "vitesse_vent",
+    "Vitesse du vent (km/h)": "vitesse_vent",
+}
+COLONNES_REDIS = {
+    "horodatage": "horodatage (UTC)",
+    "temperature": "température (°C)",
+    "humidite": "humidité (%)",
+    "precipitation": "précipitations (mm)",
+    "vitesse_vent": "vent (km/h)",
 }
 
 st.set_page_config(page_title="Tableau de bord Météo", layout="wide")
@@ -79,35 +87,37 @@ if vue == "Vue 1 : Historique (PostgreSQL)":
             st.line_chart(chart_df)
 
         st.subheader("Données filtrées")
-        st.dataframe(df, use_container_width=True)
+        st.dataframe(df, hide_index=True)
 
 else:
     st.header("Valeurs du moment et indicateurs (Redis)")
 
-    if st.button("Actualiser"):
-        st.rerun()
-
-    try:
-        snapshot = fetch_live_snapshot()
+    @st.fragment(run_every="5s")
+    def vue_redis() -> None:
+        """Relue toutes les 5 secondes, sans recharger le reste de la page."""
+        try:
+            snapshot = fetch_live_snapshot()
+        except redis.RedisError as exc:
+            st.error(f"Erreur Redis : {exc}")
+            return
 
         if snapshot["maj"]:
             st.caption(f"Dernière mise à jour des statistiques : {snapshot['maj']}")
 
         cols = st.columns(len(snapshot["metrics"]))
-        for idx, item in enumerate(snapshot["metrics"]):
-            cols[idx].metric(label=item["label"], value=item["value"])
+        for col, item in zip(cols, snapshot["metrics"]):
+            col.metric(label=item["label"], value=item["value"])
 
         st.subheader("Dernières mesures par ville")
         if snapshot["latest"]:
-            st.dataframe(pd.DataFrame(snapshot["latest"]), use_container_width=True)
+            st.dataframe(pd.DataFrame(snapshot["latest"]).rename(columns=COLONNES_REDIS), hide_index=True)
         else:
-            st.info("Aucune clé `meteo:latest:*` trouvée dans Redis.")
+            st.info("Aucune clé `meteo:latest:*` dans Redis : le flux n'a pas encore été consommé.")
 
         st.subheader("Classement par température")
         if snapshot["ranking"]:
-            st.dataframe(pd.DataFrame(snapshot["ranking"]), use_container_width=True)
+            st.dataframe(pd.DataFrame(snapshot["ranking"]), hide_index=True)
         else:
             st.info("Aucun classement dans `meteo:ranking:temperature`.")
 
-    except Exception as exc:
-        st.error(f"Erreur Redis : {exc}")
+    vue_redis()
