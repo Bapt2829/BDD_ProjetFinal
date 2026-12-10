@@ -11,6 +11,11 @@ def fetch_villes() -> list[str]:
     with db.connect() as conn:
         return sorted(v["nom"] for v in db.villes(conn))
 
+def fetch_periode() -> tuple[datetime | None, datetime | None]:
+    """Première et dernière mesure en base (None, None si la base est vide)."""
+    with db.connect() as conn:
+        row = conn.execute("SELECT min(horodatage) AS debut, max(horodatage) AS fin FROM mesures_meteo").fetchone()
+    return row["debut"], row["fin"]
 
 def fetch_mesures_historiques(
     start_dt: datetime,
