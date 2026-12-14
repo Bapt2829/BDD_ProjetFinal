@@ -12,6 +12,8 @@ cd BDD_ProjetFinal
 docker compose up --build
 ```
 
+Tableau de bord Streamlit : **http://localhost:8501**. Il est disponible dès que le batch a chargé l'historique, soit quelques secondes après le démarrage.
+
 Sans fichier `.env`, les valeurs d'exemple de `.env.example` sont utilisées. Pour les modifier : `cp .env.example .env`, puis éditer `.env` (jamais versionné).
 
 Par défaut, `SIMULATION_MODE=true` : tout fonctionne **sans réseau**. Le batch charge l'historique embarqué (`data/fixtures/historique.jsonl`, 31 jours réels pour 5 villes) et le producteur rejoue ces mesures à la suite de l'historique, une heure de données toutes les 2 secondes, en injectant régulièrement des messages invalides.
@@ -36,11 +38,7 @@ pip install pytest && pytest
 
 ## Architecture
 
-```
-Open-Meteo (archive) -> batch -> couche brute JSONL (volume raw) -> nettoyage -> PostgreSQL (+ table rejets)
-Open-Meteo (current) -> producteur -> Kafka meteo.mesures (clé ville_id, 3 partitions) -> consommateur -> PostgreSQL + Redis
-                                                                        messages invalides -> Kafka meteo.rejets + table rejets
-```
+Open-Meteo (archive) -> batch -> couche brute JSONL (volume raw) -> nettoyage -> PostgreSQL (+ table rejets) Open-Meteo (current) -> producteur -> Kafka meteo.mesures (clé ville_id, 3 partitions) -> consommateur -> PostgreSQL + Redis messages invalides -> Kafka meteo.rejets + table rejets PostgreSQL (historique) + Redis (valeurs du moment) -> Streamlit (http://localhost:8501)
 
 | Service | Rôle |
 |---|---|
@@ -50,6 +48,7 @@ Open-Meteo (current) -> producteur -> Kafka meteo.mesures (clé ville_id, 3 part
 | `batch` | `pipeline/batch.py` : chargement par lots, s'exécute une fois puis s'arrête |
 | `producer` | `pipeline/producer.py` : publication des mesures dans Kafka |
 | `consumer` | `pipeline/consumer.py` : écriture PostgreSQL et Redis, rejets |
+| `streamlit` | `app/dashboard.py` : tableau de bord, port 8501 |
 
 ## Cadrage
 
@@ -173,6 +172,17 @@ Relancer le batch ne crée donc aucun doublon, ni dans les mesures ni dans les r
 - **Erreurs d'infrastructure** (PostgreSQL ou Redis indisponible) : le consommateur s'arrête sans valider l'offset, Docker le redémarre (`restart: on-failure`) et le message est retraité.
 
 Testé : arrêt brutal du consommateur (`SIGKILL`), redémarrage du producteur (qui rejoue des messages déjà envoyés) et relance du batch. Résultat : aucune ligne en double dans `mesures_meteo` ni dans `rejets`, et une dernière valeur Redis qui ne recule pas.
+
+## Restitution (Streamlit)
+
+`app/dashboard.py`, deux vues accessibles depuis la barre latérale :
+
+| Vue | Source | Contenu |
+|---|---|---|
+| Historique | PostgreSQL (`mesures_meteo` jointe à `villes`) | Courbe de la variable choisie (température, humidité, précipitations, vent) sur la période choisie, pour une ville ou toutes, filtrable par source (`historique` / `flux`), et tableau des mesures. Par défaut : la dernière semaine de données en base. |
+| Valeurs du moment | Redis (`meteo:latest:<ville_id>`, `meteo:ranking:temperature`, `meteo:stats`) | Compteurs, dernière mesure de chaque ville et classement par température, rafraîchis automatiquement toutes les 5 secondes. |
+
+Le code d'accès aux données est séparé de l'affichage : `app/dashboard_pg.py` pour PostgreSQL, `app/dashboard_redis.py` pour Redis. Les deux réutilisent les connexions du pipeline (`pipeline/db.py`, `pipeline/redis_store.py`).
 
 ## Répartition du travail
 
