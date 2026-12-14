@@ -188,6 +188,12 @@ Le code d'accès aux données est séparé de l'affichage : `app/dashboard_pg.py
 
 | Membre | Contributions |
 |---|---|
-| Baptiste Beaudiot | Cadrage : choix de l'API, variables, clé naturelle, modélisation PostgreSQL, structures Redis, clé Kafka |
-| Rayane Rousseau | Conteneurisation (`docker-compose.yml`, `Dockerfile`, `.env.example`), traitement par lots et couche brute, producteur (mode réel et simulation), consommateur idempotent, topic et table de rejets, indicateurs Redis, tests `pytest` |
-| Samuel Larangé | Tableau de bord Streamlit |
+| Baptiste Beaudiot | Cadrage : choix de l'API, variables, clé naturelle, modélisation PostgreSQL, structures Redis, clé Kafka. Tests de cohérence (instantané de simulation ≥ 30 jours par ville, bornes de validation identiques aux contraintes `CHECK`). Documentation de la restitution, étiquette `v1.0` |
+| Rayane Rousseau | Conteneurisation (`docker-compose.yml`, `Dockerfile`, `.env.example`), traitement par lots et couche brute, producteur (mode réel et simulation), consommateur idempotent, topic et table de rejets, indicateurs Redis, tests `pytest` du nettoyage |
+| Samuel Larangé | Tableau de bord Streamlit : vue historique (PostgreSQL), vue des valeurs du moment (Redis) rafraîchie automatiquement, période par défaut calée sur les données, service `streamlit` dans Docker Compose |
+
+L'historique des commits de chaque membre complète ce tableau (`git shortlog -sn`).
+
+## Utilisation des outils d'IA
+
+Un assistant de code a été utilisé pour relire le code et proposer des corrections (robustesse du consommateur, code mort, tableau de bord), structurer la documentation et écrire une partie des tests. Chaque proposition a été relue, testée (stack complète en mode simulation) et comprise par l'équipe avant d'être intégrée.
