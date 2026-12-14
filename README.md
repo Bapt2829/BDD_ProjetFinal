@@ -38,7 +38,12 @@ pip install pytest && pytest
 
 ## Architecture
 
-Open-Meteo (archive) -> batch -> couche brute JSONL (volume raw) -> nettoyage -> PostgreSQL (+ table rejets) Open-Meteo (current) -> producteur -> Kafka meteo.mesures (clé ville_id, 3 partitions) -> consommateur -> PostgreSQL + Redis messages invalides -> Kafka meteo.rejets + table rejets PostgreSQL (historique) + Redis (valeurs du moment) -> Streamlit (http://localhost:8501)
+```
+Open-Meteo (archive) -> batch -> couche brute JSONL (volume raw) -> nettoyage -> PostgreSQL (+ table rejets)
+Open-Meteo (current) -> producteur -> Kafka meteo.mesures (clé ville_id, 3 partitions) -> consommateur -> PostgreSQL + Redis
+                                                       messages invalides -> Kafka meteo.rejets + table rejets
+PostgreSQL (historique) + Redis (valeurs du moment) -> Streamlit (http://localhost:8501)
+```
 
 | Service | Rôle |
 |---|---|
